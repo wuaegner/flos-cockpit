@@ -29,12 +29,14 @@ button{background:#33e0cc;color:#0a0e17;border:0;font-weight:600;cursor:pointer}
 <script>
 (()=>{ // IIFE: keine globalen Namen, die mit der nachgeladenen Seite kollidieren
 const REPO="wuaegner/firma-wissen",TK="fw-gh-token";
-// ?v=2 lädt das neue Cockpit (Menü links, Postfach, Boards), sonst das bisherige.
-const SEITE=new URLSearchParams(location.search).get("v")==="2"?"cockpit-v2.html":"cockpit.html";
+// ?v=2 lädt das neue Cockpit (Menü links, Postfach, Boards), ?v=fokus die schlanke Tagesansicht (seit 15.12.2026), sonst das bisherige.
+const V=new URLSearchParams(location.search).get("v");
+const SEITE=V==="2"?"cockpit-v2.html":V==="fokus"?"fokus.html":"cockpit.html";
 const get=()=>{try{return localStorage.getItem(TK)}catch(e){return null}};
 async function start(tok){
   const r=await fetch(`https://api.github.com/repos/${REPO}/contents/planung/dashboard/${SEITE}?ref=main`,{headers:{Authorization:"Bearer "+tok,Accept:"application/vnd.github.raw","X-GitHub-Api-Version":"2022-11-28"},cache:"no-store"});
-  if(r.status===401||r.status===403||r.status===404)throw new Error("Schlüssel abgelehnt (GitHub "+r.status+").");
+  if(r.status===404){const e=new Error("Seite "+SEITE+" nicht gefunden (GitHub 404). Ist sie schon im Repo?");e.behalten=true;throw e}
+  if(r.status===401||r.status===403)throw new Error("Schlüssel abgelehnt (GitHub "+r.status+").");
   if(!r.ok)throw new Error("GitHub "+r.status);
   const page=await r.text();
   document.open();
@@ -43,11 +45,11 @@ async function start(tok){
 }
 const f=document.getElementById("f"),msg=document.getElementById("msg");
 const tok=get();
-if(tok)start(tok).catch(e=>{try{localStorage.removeItem(TK)}catch(x){}f.hidden=false;msg.textContent=e.message});
+if(tok)start(tok).catch(e=>{if(!e.behalten){try{localStorage.removeItem(TK)}catch(x){}}f.hidden=false;msg.textContent=e.message});
 else f.hidden=false;
 f.addEventListener("submit",e=>{e.preventDefault();const v=document.getElementById("t").value.trim();if(!v)return;
   try{localStorage.setItem(TK,v)}catch(x){}
-  start(v).catch(err=>{try{localStorage.removeItem(TK)}catch(x){}msg.textContent=err.message});
+  start(v).catch(err=>{if(!err.behalten){try{localStorage.removeItem(TK)}catch(x){}}msg.textContent=err.message});
 });
 })();
 </script>
